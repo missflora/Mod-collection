@@ -56,7 +56,7 @@
 | **Wednesday** | Warm towel press → Juju Clay Mask → BHA (targeted) | Towel press softens sebum plugs before mask; BHA on nose/T-zone only |
 | **Thursday** | Hydration recovery — Olay set only | Buffer night after BHA; no actives, focus on barrier |
 | **Friday** | BHA (targeted — nose/T-zone only) | Apply to milia-prone areas; avoid rest of face |
-| **Saturday** | Rest — optional sheet mask | Allow skin to recover; no actives |
+| **Saturday** | Amiro Night RF + Sheet Mask or Soft Cream | No acids. Device + hydration recovery only |
 | **Sunday** | BHA (targeted — nose/T-zone only) | Same protocol as Friday |
 
 ---
