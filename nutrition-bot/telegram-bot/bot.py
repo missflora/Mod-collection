@@ -1,6 +1,9 @@
 import os
+import base64
+import json
 import sqlite3
 from datetime import date
+import anthropic
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     Application, CommandHandler, MessageHandler,
@@ -9,6 +12,8 @@ from telegram.ext import (
 
 BOT_TOKEN  = os.environ["BOT_TOKEN"]
 DAILY_GOAL = 1400
+
+_ai = anthropic.AsyncAnthropic()  # reads ANTHROPIC_API_KEY from env
 
 PRESETS = [
     {"name": "Protein Shake",       "cal": 150, "protein": 25, "carbs": 8,  "fat": 3},
@@ -118,6 +123,7 @@ async def cmd_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         "/quick — quick-add from presets\n"
         "/reset — clear today's log\n"
         "/help — show this message\n\n"
+        "📸 *Send a photo* of your meal and I'll estimate & log the calories automatically!\n\n"
         "Or just send: `150 protein shake`",
         parse_mode="Markdown",
     )
@@ -178,6 +184,85 @@ async def on_callback(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     )
 
 
+async def on_photo(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    uid = update.effective_user.id
+    caption = (update.message.caption or "").strip()
+
+    thinking = await update.message.reply_text("📸 Analysing your meal…")
+
+    # Download highest-res photo
+    file = await ctx.bot.get_file(update.message.photo[-1].file_id)
+    img_bytes = await file.download_as_bytearray()
+    img_b64 = base64.standard_b64encode(bytes(img_bytes)).decode()
+
+    prompt = (
+        "Analyse this food photo and estimate the calories and macros "
+        "for every visible food item.\n"
+        + (f'The person noted: "{caption}"\n' if caption else "")
+        + "Return ONLY valid JSON — no markdown, no explanation:\n"
+        '{"items":[{"name":"Food name","cal":0,"protein":0,"carbs":0,"fat":0}]}\n'
+        "Be realistic about portion sizes. List each distinct item separately."
+    )
+
+    try:
+        resp = await _ai.messages.create(
+            model="claude-haiku-5-5",
+            max_tokens=1024,
+            messages=[{
+                "role": "user",
+                "content": [
+                    {"type": "image", "source": {
+                        "type": "base64",
+                        "media_type": "image/jpeg",
+                        "data": img_b64,
+                    }},
+                    {"type": "text", "text": prompt},
+                ],
+            }],
+        )
+        raw = resp.content[0].text.strip()
+        # Strip markdown fences if the model added them
+        if raw.startswith("```"):
+            raw = raw.split("```")[1]
+            if raw.startswith("json"):
+                raw = raw[4:]
+        data = json.loads(raw)
+        items = data.get("items", [])
+    except Exception:
+        await thinking.delete()
+        await update.message.reply_text(
+            "⚠️ Couldn't analyse that photo. Try `/add <food> <kcal>` instead.",
+            parse_mode="Markdown",
+        )
+        return
+
+    if not items:
+        await thinking.delete()
+        await update.message.reply_text(
+            "⚠️ No food detected. Try `/add <food> <kcal>` instead.",
+            parse_mode="Markdown",
+        )
+        return
+
+    for item in items:
+        insert_entry(uid, item["name"],
+                     item.get("cal", 0), item.get("protein", 0),
+                     item.get("carbs", 0), item.get("fat", 0))
+
+    total_cal = sum(i.get("cal", 0) for i in items)
+    lines = ["📸 *Meal logged:*"]
+    for i in items:
+        lines.append(
+            f"  • {i['name']} — {i.get('cal', 0):.0f} kcal  "
+            f"P:{i.get('protein', 0):.0f}g C:{i.get('carbs', 0):.0f}g F:{i.get('fat', 0):.0f}g"
+        )
+    lines.append(f"\n*Added: {total_cal:.0f} kcal*\n")
+    lines.append(summary_text(uid))
+
+    await thinking.delete()
+    await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
+
+
 async def on_message(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await _parse_and_add(update, update.message.text.strip())
 
@@ -227,6 +312,7 @@ def main():
     app.add_handler(CommandHandler("reset",  cmd_reset))
     app.add_handler(MessageHandler(filters.Regex(r"^/del\d+$"), cmd_del))
     app.add_handler(CallbackQueryHandler(on_callback))
+    app.add_handler(MessageHandler(filters.PHOTO, on_photo))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_message))
     print("Bot running...")
     app.run_polling()
