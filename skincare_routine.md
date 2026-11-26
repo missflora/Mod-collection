@@ -54,7 +54,7 @@
 | **Monday** | Retinol (COSRX 0.3%) + Olay Soft Cream | Apply retinol to full face; allow 20–30 min before moisturizer |
 | **Tuesday** | Amiro Night RF + Sheet Mask or Soft Cream | No acids. Hydration and device recovery only |
 | **Wednesday** | Warm towel press → Juju Clay Mask → BHA (targeted) | Towel press softens sebum plugs before mask; BHA on nose/T-zone only |
-| **Thursday** | Hydration recovery — Olay set only | Buffer night after BHA; no actives, focus on barrier |
+| **Thursday** | Retinol (COSRX 0.3%) + Olay Soft Cream | Same as Monday; allow 20–30 min before moisturizer |
 | **Friday** | BHA (targeted — nose/T-zone only) | Apply to milia-prone areas; avoid rest of face |
 | **Saturday** | Amiro Night RF + Sheet Mask or Soft Cream | No acids. Device + hydration recovery only |
 | **Sunday** | BHA (targeted — nose/T-zone only) | Same protocol as Friday |
